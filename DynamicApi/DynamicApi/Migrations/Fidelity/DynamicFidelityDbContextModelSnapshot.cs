@@ -658,11 +658,96 @@ namespace DynamicApi.Migrations.Fidelity
                     b.ToTable("fidelity_recurrence_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Dynamic.Fidelity.Domain.Entities.ReferralInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BusinessName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EmailAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EmailSentAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("InviterName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("InviterUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("NegocioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("NextEmailAttemptAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("RecipientTicketId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RecipientUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RewardTicketId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("RewardedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientTicketId")
+                        .IsUnique();
+
+                    b.HasIndex("RewardTicketId")
+                        .IsUnique();
+
+                    b.HasIndex("EmailSentAtUtc", "NextEmailAttemptAtUtc");
+
+                    b.HasIndex("InviterUserId", "CreatedAtUtc");
+
+                    b.HasIndex("NegocioId", "NormalizedEmail")
+                        .IsUnique();
+
+                    b.HasIndex("NormalizedEmail", "ClaimedAtUtc");
+
+                    b.ToTable("fidelity_referral_invitations", (string)null);
+                });
+
             modelBuilder.Entity("Dynamic.Fidelity.Domain.Entities.Ticket", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("ActiveReferralBusinessId")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)")
+                        .HasComputedColumnSql("CASE WHEN `EsPlantilla` = 1 AND `Activo` = 1 AND `CategoriaEnvioEspecial` = 'InvitacionClienteNuevo' THEN RTRIM(`NegocioId`) ELSE NULL END", true);
 
                     b.Property<bool>("Activo")
                         .HasColumnType("tinyint(1)");
@@ -810,6 +895,9 @@ namespace DynamicApi.Migrations.Fidelity
                         .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActiveReferralBusinessId")
+                        .IsUnique();
 
                     b.HasIndex("CategoriaEnvioEspecial");
 

@@ -272,8 +272,8 @@ public class PromotionService : IPromotionService
         return PromotionServiceResult<PromotionCampaignResponse>.Success(ToResponse(campaign));
     }
 
-    private async Task<bool> CanManageCampaignsAsync(
-        Guid negocioId, Guid requesterUserId, bool requesterIsAdmin, CancellationToken cancellationToken)
+    public async Task<bool> CanManageCampaignsAsync(
+        Guid negocioId, Guid requesterUserId, bool requesterIsAdmin, CancellationToken cancellationToken, bool requireCampaignPermission = false)
     {
         bool businessExists = await _negociosDbContext.Negocios.AsNoTracking()
             .AnyAsync(item => item.Id == negocioId && !item.IsDeleted, cancellationToken);
@@ -284,6 +284,7 @@ public class PromotionService : IPromotionService
             await _negociosDbContext.NegociosUsuariosVinculaciones.AsNoTracking()
             .AnyAsync(link => link.NegocioId == negocioId && link.UserId == requesterUserId &&
                 link.Activa && !link.RevokedAtUtc.HasValue &&
+                (!requireCampaignPermission || (link.PuedeAccederBackoffice && link.PuedeGestionarCampanas)) &&
                 link.TipoVinculacion == TipoVinculacionNegocioUsuario.Propietario, cancellationToken);
     }
 

@@ -32,6 +32,7 @@ public class TicketQrService : ITicketQrService
     private readonly INegocioUsuarioVinculacionRepository _negocioUsuarioVinculacionRepository;
     private readonly INegocioAudienciaService _negocioAudienciaService;
     private readonly ITicketEventPublisher _ticketEventPublisher;
+    private readonly ReferralService? _referrals;
 
     public TicketQrService(
         DynamicFidelityDbContext dbContext,
@@ -42,7 +43,8 @@ public class TicketQrService : ITicketQrService
         INegocioUsuarioVinculacionRepository negocioUsuarioVinculacionRepository,
         INegocioAudienciaService negocioAudienciaService,
         ITicketEventPublisher ticketEventPublisher,
-        IOptions<FidelityQrOptions> fidelityQrOptions)
+        IOptions<FidelityQrOptions> fidelityQrOptions,
+        ReferralService? referrals = null)
     {
         _dbContext = dbContext;
         _ticketRepository = ticketRepository;
@@ -53,6 +55,7 @@ public class TicketQrService : ITicketQrService
         _negocioAudienciaService = negocioAudienciaService;
         _ticketEventPublisher = ticketEventPublisher;
         _fidelityQrOptions = fidelityQrOptions.Value;
+        _referrals = referrals;
     }
 
     public async Task<ServiceResult<bool>> RequiresPurchaseAmountAsync(Guid negocioId, Guid requesterUserId, bool isAdmin, CancellationToken cancellationToken = default)
@@ -309,6 +312,16 @@ public class TicketQrService : ITicketQrService
         }
 
         Ticket ticket = ticketResult.Data;
+        await using var transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (transaction is not null)
+        {
+            // Resolve from the latest committed row after waiting for any concurrent validation.
+            var locked = await _dbContext.Tickets
+                .FromSqlInterpolated($"SELECT * FROM fidelity_tickets WHERE Id = {ticket.Id} FOR UPDATE")
+                .AsNoTracking().SingleAsync(cancellationToken);
+            _dbContext.Entry(ticket).CurrentValues.SetValues(locked);
+        }
         ServiceResult availability = EnsureTicketCanBeUsed(ticket);
         if (!availability.Succeeded)
         {
@@ -368,7 +381,11 @@ public class TicketQrService : ITicketQrService
         }, cancellationToken);
 
         _ticketRepository.Update(ticket);
+        Ticket? referralReward = _referrals is null ? null : await _referrals.PrepareRewardAsync(ticket, now, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        if (referralReward is not null)
+            await _ticketEventPublisher.PublishReceivedAsync(referralReward, "referral", cancellationToken);
         await _negocioAudienciaService.TouchAudienceActivityAsync(
             negocioId,
             ticket.UserId!.Value,

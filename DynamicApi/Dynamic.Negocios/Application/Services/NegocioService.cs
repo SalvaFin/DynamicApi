@@ -66,7 +66,7 @@ public class NegocioService : INegocioService
         IReadOnlyCollection<Negocio> negocios = await _negocioRepository.ExploreAsync(searchTerms, cancellationToken);
         List<ExplorarNegocioResponse> mapped = negocios
             .Select(negocio => negocio.ToExploreResponse(hasLocation && negocio.HasValidCoordinates()
-                ? CalculateDistanceKm(request.Latitud!.Value, request.Longitud!.Value, negocio.Latitud, negocio.Longitud)
+                ? Math.Round(NegocioLocationExtensions.DistanceKm(request.Latitud!.Value, request.Longitud!.Value, negocio.Latitud!.Value, negocio.Longitud!.Value), 2)
                 : null))
             .ToList();
 
@@ -278,32 +278,6 @@ public class NegocioService : INegocioService
                 .Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
-
-    private static double? CalculateDistanceKm(decimal originLatitude, decimal originLongitude, decimal? destinationLatitude, decimal? destinationLongitude)
-    {
-        if (!destinationLatitude.HasValue || !destinationLongitude.HasValue)
-        {
-            return null;
-        }
-
-        const double earthRadiusKm = 6371.0088;
-        double originLatRadians = ToRadians((double)originLatitude);
-        double destinationLatRadians = ToRadians((double)destinationLatitude.Value);
-        double deltaLatRadians = ToRadians((double)(destinationLatitude.Value - originLatitude));
-        double deltaLonRadians = ToRadians((double)(destinationLongitude.Value - originLongitude));
-
-        double a = Math.Pow(Math.Sin(deltaLatRadians / 2), 2) +
-            Math.Cos(originLatRadians) *
-            Math.Cos(destinationLatRadians) *
-            Math.Pow(Math.Sin(deltaLonRadians / 2), 2);
-
-        a = Math.Clamp(a, 0d, 1d);
-        double distance = earthRadiusKm * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        return Math.Round(distance, 2);
-    }
-
-    private static double ToRadians(double degrees)
-        => degrees * Math.PI / 180;
 
     private async Task EnsureOwnerLinkAsync(Negocio negocio, CancellationToken cancellationToken)
     {

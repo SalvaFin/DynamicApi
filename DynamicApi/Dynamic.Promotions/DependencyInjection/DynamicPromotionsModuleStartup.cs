@@ -55,6 +55,8 @@ public class DynamicPromotionsModuleStartup
                 mySqlOptions => mySqlOptions.MigrationsAssembly(migrationsAssembly));
         });
 
+        services.AddScoped<AdvertisingAudience>();
+        services.AddScoped<AdvertisingDispatch>();
         services.AddScoped<IPromotionService, PromotionService>();
         services.AddScoped<IPromotionAudienceBuilder, PromotionAudienceBuilder>();
         services.AddSingleton<PromotionEmailQueueTelemetry>();

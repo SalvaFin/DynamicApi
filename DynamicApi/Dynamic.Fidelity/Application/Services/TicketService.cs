@@ -12,6 +12,7 @@ using Dynamic.Negocios.Application.Contracts.Repositories;
 using Dynamic.Negocios.Domain.Entities;
 using Dynamic.Negocios.Domain.Enums;
 using Dynamic.Negocios.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dynamic.Fidelity.Application.Services;
 
@@ -175,6 +176,10 @@ public class TicketService : ITicketService
                 validation.ErrorMessage ?? "Los datos del ticket no son válidos.");
         }
 
+        if (request.Activo && request.CategoriaEnvioEspecial == CategoriaEnvioTicket.InvitacionClienteNuevo &&
+            await HasOtherReferralTemplateAsync(negocioId, null, cancellationToken))
+            return ServiceResult<TicketResponse>.Failure("conflict", "El local ya tiene un ticket de invitación activo. Edita ese ticket o desactívalo antes de crear otro.");
+
         DateTime now = DateTime.UtcNow;
         Ticket ticket = new()
         {
@@ -208,7 +213,11 @@ public class TicketService : ITicketService
         ApplyValorByTipo(ticket, request.Tipo, ticket.Valor);
 
         await _ticketRepository.AddAsync(ticket, cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try { await _dbContext.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException ex) when (IsReferralTemplateConflict(ex))
+        {
+            return ServiceResult<TicketResponse>.Failure("conflict", "El local ya tiene un ticket de invitación activo.");
+        }
         await SyncWelcomeTicketConfigurationAsync(negocioId, ticket, cancellationToken);
 
         return ServiceResult<TicketResponse>.Success(ticket.ToResponse());
@@ -280,6 +289,10 @@ public class TicketService : ITicketService
             return ServiceResult<TicketResponse>.Failure("not_found", "El ticket no existe o no pertenece al negocio.");
         }
 
+        if (request.Activo && request.CategoriaEnvioEspecial == CategoriaEnvioTicket.InvitacionClienteNuevo &&
+            await HasOtherReferralTemplateAsync(negocioId, ticketId, cancellationToken))
+            return ServiceResult<TicketResponse>.Failure("conflict", "El local ya tiene un ticket de invitación activo.");
+
         ticket.Nombre = request.Nombre.Trim();
         ticket.Descripcion = Normalize(request.Descripcion);
         ticket.Tipo = request.Tipo;
@@ -303,7 +316,11 @@ public class TicketService : ITicketService
         ApplyValorByTipo(ticket, request.Tipo, ticket.Valor);
 
         _ticketRepository.Update(ticket);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try { await _dbContext.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException ex) when (IsReferralTemplateConflict(ex))
+        {
+            return ServiceResult<TicketResponse>.Failure("conflict", "El local ya tiene un ticket de invitación activo.");
+        }
         await SyncWelcomeTicketConfigurationAsync(negocioId, ticket, cancellationToken);
 
         return ServiceResult<TicketResponse>.Success(ticket.ToResponse());
@@ -460,6 +477,20 @@ public class TicketService : ITicketService
             return;
         }
 
+        bool referralChanged = false;
+        if (ticket.Activo && ticket.CategoriaEnvioEspecial == CategoriaEnvioTicket.InvitacionClienteNuevo)
+        {
+            negocio.BonoInvitacionNuevoClienteTicketId = ticket.Id;
+            negocio.PermiteProgramaReferidos = true;
+            referralChanged = true;
+        }
+        else if (negocio.BonoInvitacionNuevoClienteTicketId == ticket.Id)
+        {
+            negocio.BonoInvitacionNuevoClienteTicketId = null;
+            negocio.PermiteProgramaReferidos = false;
+            referralChanged = true;
+        }
+
         bool isActiveWelcomeTicket =
             ticket.Activo && ticket.CategoriaEnvioEspecial == CategoriaEnvioTicket.PrimerRegistro;
 
@@ -471,7 +502,7 @@ public class TicketService : ITicketService
         {
             negocio.BonoBienvenidaTicketId = null;
         }
-        else
+        else if (!referralChanged)
         {
             return;
         }
@@ -487,12 +518,17 @@ public class TicketService : ITicketService
         CancellationToken cancellationToken)
     {
         Negocio? negocio = await _negocioRepository.GetByIdAsync(negocioId, cancellationToken);
-        if (negocio is null || negocio.BonoBienvenidaTicketId != ticketId)
+        if (negocio is null || negocio.BonoBienvenidaTicketId != ticketId && negocio.BonoInvitacionNuevoClienteTicketId != ticketId)
         {
             return;
         }
 
-        negocio.BonoBienvenidaTicketId = null;
+        if (negocio.BonoBienvenidaTicketId == ticketId) negocio.BonoBienvenidaTicketId = null;
+        if (negocio.BonoInvitacionNuevoClienteTicketId == ticketId)
+        {
+            negocio.BonoInvitacionNuevoClienteTicketId = null;
+            negocio.PermiteProgramaReferidos = false;
+        }
         negocio.UpdatedAtUtc = DateTime.UtcNow;
         _negocioRepository.Update(negocio);
         await _negociosDbContext.SaveChangesAsync(cancellationToken);
@@ -761,7 +797,15 @@ public class TicketService : ITicketService
         return ServiceResult.Success();
     }
 
-    private static Ticket BuildAssignedTicket(Ticket template, Guid userId, DateTime now)
+    private Task<bool> HasOtherReferralTemplateAsync(Guid businessId, Guid? exceptId, CancellationToken ct)
+        => _dbContext.Tickets.AnyAsync(x => x.NegocioId == businessId && x.Id != exceptId && x.EsPlantilla &&
+            x.Activo && x.CategoriaEnvioEspecial == CategoriaEnvioTicket.InvitacionClienteNuevo, ct);
+
+    private static bool IsReferralTemplateConflict(DbUpdateException exception)
+        => exception.InnerException is MySqlConnector.MySqlException { Number: 1062 } mysql &&
+           mysql.Message.Contains("ActiveReferralBusinessId", StringComparison.Ordinal);
+
+    public static Ticket BuildAssignedTicket(Ticket template, Guid userId, DateTime now)
         => new()
         {
             Id = Guid.NewGuid(),

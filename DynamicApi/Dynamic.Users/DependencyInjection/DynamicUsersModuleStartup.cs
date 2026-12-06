@@ -57,6 +57,7 @@ public class DynamicUsersModuleStartup
         });
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<Dynamic.Fidelity.Application.Contracts.Services.IReferralUserDirectory, ReferralUserDirectory>();
         services.AddScoped<IUserDeviceRepository, UserDeviceRepository>();
         services.AddScoped<IUserSessionRepository, UserSessionRepository>();
         services.AddScoped<IUserAuthEventRepository, UserAuthEventRepository>();

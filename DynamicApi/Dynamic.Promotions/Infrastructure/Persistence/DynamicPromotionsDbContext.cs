@@ -16,6 +16,13 @@ public class DynamicPromotionsDbContext : DbContext
     public DbSet<PromotionEmailDelivery> EmailDeliveries => Set<PromotionEmailDelivery>();
     public DbSet<PromotionOutboxMessage> OutboxMessages => Set<PromotionOutboxMessage>();
 
+    public DbSet<AdvertisingTemplate> AdvertisingTemplates => Set<AdvertisingTemplate>();
+    public DbSet<AdvertisingCampaign> AdvertisingCampaigns => Set<AdvertisingCampaign>();
+    public DbSet<AdvertisingDelivery> AdvertisingDeliveries => Set<AdvertisingDelivery>();
+    public DbSet<AdvertisingPermission> AdvertisingPermissions => Set<AdvertisingPermission>();
+    public DbSet<AdvertisingPlatformOptIn> AdvertisingPlatformOptIns => Set<AdvertisingPlatformOptIn>();
+    public DbSet<AdvertisingUnsubscribe> AdvertisingUnsubscribes => Set<AdvertisingUnsubscribe>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DynamicPromotionsDbContext).Assembly);

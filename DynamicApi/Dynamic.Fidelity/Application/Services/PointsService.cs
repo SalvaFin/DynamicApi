@@ -1168,11 +1168,7 @@ public class PointsService : IPointsService
             recipientReceivedWelcomeTicket =
                 await _registrationRewardService.AssignBusinessWelcomeTicketAsync(negocioId, recipientUserId.Value, cancellationToken);
 
-            if (negocio.PermiteProgramaReferidos)
-            {
-                senderReceivedReferralTicket =
-                    await _registrationRewardService.AssignBusinessReferralTicketAsync(negocioId, senderUserId, cancellationToken);
-            }
+            // Referral rewards are granted only when an invited customer's gift is redeemed.
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

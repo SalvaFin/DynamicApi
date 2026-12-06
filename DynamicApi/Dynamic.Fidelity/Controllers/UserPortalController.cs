@@ -30,19 +30,22 @@ public class UserPortalController : ControllerBase
     private readonly ITicketQrService _ticketQrService;
     private readonly IUserCodeDirectoryService _userCodeDirectoryService;
     private readonly INegocioAudienciaService _negocioAudienciaService;
+    private readonly ReferralService? _referrals;
 
     public UserPortalController(
         DynamicFidelityDbContext fidelityDbContext,
         DynamicNegociosDbContext negociosDbContext,
         ITicketQrService ticketQrService,
         IUserCodeDirectoryService userCodeDirectoryService,
-        INegocioAudienciaService negocioAudienciaService)
+        INegocioAudienciaService negocioAudienciaService,
+        ReferralService? referrals = null)
     {
         _fidelityDbContext = fidelityDbContext;
         _negociosDbContext = negociosDbContext;
         _ticketQrService = ticketQrService;
         _userCodeDirectoryService = userCodeDirectoryService;
         _negocioAudienciaService = negocioAudienciaService;
+        _referrals = referrals;
     }
 
     [HttpGet("qr")]
@@ -83,6 +86,7 @@ public class UserPortalController : ControllerBase
             return Unauthorized();
         }
 
+        if (_referrals is not null) await _referrals.ClaimPendingAsync(userId.Value, cancellationToken);
         ServiceResult<IReadOnlyCollection<UserPortalBusinessResponse>> result =
             await _negocioAudienciaService.GetMyBusinessesAsync(
                 userId.Value,
@@ -140,6 +144,7 @@ public class UserPortalController : ControllerBase
             return Unauthorized();
         }
 
+        if (_referrals is not null) await _referrals.ClaimPendingAsync(userId.Value, cancellationToken);
         page = Math.Max(page, DefaultPage);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 

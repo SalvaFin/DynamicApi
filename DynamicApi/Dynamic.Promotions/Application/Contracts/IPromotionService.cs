@@ -6,6 +6,7 @@ namespace Dynamic.Promotions.Application.Contracts;
 
 public interface IPromotionService
 {
+    Task<bool> CanManageCampaignsAsync(Guid negocioId, Guid requesterUserId, bool requesterIsAdmin, CancellationToken cancellationToken, bool requireCampaignPermission = false);
     Task<PromotionServiceResult<IReadOnlyList<PromotionCampaignResponse>>> ListCampaignsAsync(
         Guid negocioId, Guid requesterUserId, bool requesterIsAdmin, CancellationToken cancellationToken = default);
 

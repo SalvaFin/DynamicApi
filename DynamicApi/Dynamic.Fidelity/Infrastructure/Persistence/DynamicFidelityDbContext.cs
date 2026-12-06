@@ -26,6 +26,7 @@ public class DynamicFidelityDbContext : DbContext
     public DbSet<QrCampaign> QrCampaigns => Set<QrCampaign>();
     public DbSet<PendingTicketAssignment> PendingTicketAssignments => Set<PendingTicketAssignment>();
     public DbSet<WelcomeTicketClaim> WelcomeTicketClaims => Set<WelcomeTicketClaim>();
+    public DbSet<ReferralInvitation> ReferralInvitations => Set<ReferralInvitation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

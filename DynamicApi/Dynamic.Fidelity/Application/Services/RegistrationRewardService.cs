@@ -165,15 +165,6 @@ public class RegistrationRewardService : IRegistrationRewardService
             CategoriaEnvioTicket.PrimerRegistro, "WELCOME", cancellationToken, redeemedByUserId);
     }
 
-    public async Task<bool> AssignBusinessReferralTicketAsync(Guid negocioId, Guid userId, CancellationToken cancellationToken = default)
-        => await AssignBusinessConfiguredTicketAsync(
-            negocioId,
-            userId,
-            negocio => negocio.BonoInvitacionNuevoClienteTicketId,
-            CategoriaEnvioTicket.InvitacionClienteNuevo,
-            "REFERRAL",
-            cancellationToken);
-
     private static bool IsCampaignValid(QrCampaign? campaign)
     {
         if (campaign is null || !campaign.Activa)

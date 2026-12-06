@@ -22,6 +22,175 @@ namespace DynamicApi.Migrations.Promotions
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingCampaign", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BusinessName")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DesignJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("NegocioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Platform")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("TicketJson")
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NegocioId", "CreatedAtUtc");
+
+                    b.ToTable("advertising_campaigns");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("ClaimedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime>("NextAttemptUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid>("UnsubscribeToken")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnsubscribeToken")
+                        .IsUnique();
+
+                    b.HasIndex("CampaignId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "NextAttemptUtc");
+
+                    b.ToTable("advertising_deliveries");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingPermission", b =>
+                {
+                    b.Property<Guid>("NegocioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("NegocioId");
+
+                    b.ToTable("advertising_permissions");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingPlatformOptIn", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("AcceptedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("advertising_platform_optins");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DesignJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("NegocioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NegocioId", "Name");
+
+                    b.ToTable("advertising_templates");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingUnsubscribe", b =>
+                {
+                    b.Property<Guid>("NegocioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("NegocioId", "UserId");
+
+                    b.ToTable("advertising_unsubscribes");
+                });
+
             modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.PromotionCampaign", b =>
                 {
                     b.Property<Guid>("Id")
@@ -398,6 +567,17 @@ namespace DynamicApi.Migrations.Promotions
                     b.ToTable("promotion_recipients", (string)null);
                 });
 
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingDelivery", b =>
+                {
+                    b.HasOne("Dynamic.Promotions.Domain.Entities.AdvertisingCampaign", "Campaign")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Campaign");
+                });
+
             modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.PromotionDelivery", b =>
                 {
                     b.HasOne("Dynamic.Promotions.Domain.Entities.PromotionCampaign", "Campaign")
@@ -445,6 +625,11 @@ namespace DynamicApi.Migrations.Promotions
                         .IsRequired();
 
                     b.Navigation("Campaign");
+                });
+
+            modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.AdvertisingCampaign", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 
             modelBuilder.Entity("Dynamic.Promotions.Domain.Entities.PromotionCampaign", b =>

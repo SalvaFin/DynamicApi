@@ -53,6 +53,8 @@ public class PromotionDispatchWorker : BackgroundService
                 await ProcessOutboxAsync(stoppingToken);
                 await ProcessPushDeliveriesAsync(stoppingToken);
                 await ProcessEmailDeliveriesAsync(stoppingToken);
+                await using var advertisingScope = _scopeFactory.CreateAsyncScope();
+                await advertisingScope.ServiceProvider.GetRequiredService<AdvertisingDispatch>().ProcessBatch(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

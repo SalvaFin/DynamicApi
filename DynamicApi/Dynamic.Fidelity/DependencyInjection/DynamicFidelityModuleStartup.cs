@@ -55,6 +55,8 @@ public class DynamicFidelityModuleStartup
         services.AddScoped<PointsAccrualReasonService>();
         services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddScoped<ITicketService, TicketService>();
+        services.AddScoped<ReferralService>();
+        services.AddHostedService<ReferralEmailWorker>();
         services.AddScoped<ITicketEventPublisher, TicketEventPublisher>();
         services.AddScoped<IQrCampaignRepository, QrCampaignRepository>();
         services.AddScoped<IPendingTicketAssignmentRepository, PendingTicketAssignmentRepository>();

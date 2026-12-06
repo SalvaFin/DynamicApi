@@ -24,8 +24,9 @@ public static class TicketUsagePolicy
         if (amount < 0 || amount > 99999999.99m || (amount.HasValue && decimal.Round(amount.Value, 2) != amount))
             return ServiceResult.Failure("validation_error", "El importe de la cuenta debe ser no negativo y tener como máximo dos decimales.");
         if (ticket.GastoMinimoRequerido > 0 && (!amount.HasValue || amount < ticket.GastoMinimoRequerido))
-            return ServiceResult.Failure("conflict", $"Este ticket requiere una cesta mínima de {ticket.GastoMinimoRequerido.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} €. " +
-                (amount.HasValue ? "El importe de la cuenta no alcanza la cesta mínima." : "Introduce el importe de la cuenta para poder validarlo."));
+            return ServiceResult.Failure("conflict", amount.HasValue
+                ? $"Cesta mínima: {ticket.GastoMinimoRequerido.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} €."
+                : $"Introduce el importe de la cuenta (mínimo {ticket.GastoMinimoRequerido.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} €).");
         if (ticket.UsageWindows is not { Count: > 0 }) return ServiceResult.Success();
 
         TimeZoneInfo zone;
@@ -44,7 +45,7 @@ public static class TicketUsagePolicy
                 (w.DayOfWeek == day && time >= start) || (w.DayOfWeek == previousDay && time < end))
                 return ServiceResult.Success();
         }
-        return ServiceResult.Failure("conflict", $"Este ticket solo es válido {DescribeSchedule(ticket.UsageWindows)} (hora del local: {zone.Id}).");
+        return ServiceResult.Failure("conflict", "Fuera del horario de canje.");
     }
 
     public static string Describe(Ticket ticket)

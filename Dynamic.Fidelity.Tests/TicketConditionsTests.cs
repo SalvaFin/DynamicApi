@@ -51,7 +51,9 @@ public class TicketConditionsTests
             Assert.Equal(succeeds ? "fidelity.ticket.used" : "fidelity.ticket.rejected", appEvent.Event.Type);
             if (!succeeds)
             {
-                Assert.Contains("cesta mínima", result.ErrorMessage);
+                Assert.Equal(amount is null
+                    ? "Introduce el importe de la cuenta (mínimo 20,00 €)."
+                    : "Cesta mínima: 20,00 €.", result.ErrorMessage);
                 var payload = JsonSerializer.SerializeToElement(appEvent.Event.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 Assert.Equal(result.ErrorMessage, payload.GetProperty("message").GetString());
                 Assert.Equal(f.Ticket.Id.ToString(), payload.GetProperty("ticketId").GetString());
@@ -82,7 +84,7 @@ public class TicketConditionsTests
         var result = await f.Service.ValidateAssignedTicketQrAsync(f.Business.Id, f.EmployeeId, false,
             new ValidateTicketQrRequest { TicketCode = f.Ticket.CodigoVisible });
         Assert.False(result.Succeeded);
-        Assert.Contains("solo es válido", result.ErrorMessage);
+        Assert.Equal("Fuera del horario de canje.", result.ErrorMessage);
         Assert.False(f.Ticket.Usado);
         Assert.Empty(f.Db.TicketRedemptions);
         Assert.Single(f.Events.Items, x => x.Event.Type == "fidelity.ticket.rejected");
@@ -100,7 +102,7 @@ public class TicketConditionsTests
         var ticket = new Ticket { UsageWindows = [new() { DayOfWeek = 1, StartTime = "16:00", EndTime = "19:00" }] };
         var result = TicketUsagePolicy.Check(ticket, null, DateTime.Parse(utc).ToUniversalTime(), "Europe/Madrid");
         Assert.Equal(allowed, result.Succeeded);
-        if (!allowed) Assert.Contains("los lunes de 16:00 a 19:00", result.ErrorMessage);
+        if (!allowed) Assert.Equal("Fuera del horario de canje.", result.ErrorMessage);
     }
 
     [Theory]

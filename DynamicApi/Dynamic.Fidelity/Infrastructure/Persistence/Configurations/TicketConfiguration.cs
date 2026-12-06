@@ -55,6 +55,9 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.HasIndex(ticket => ticket.ExpiresAtUtc);
         builder.HasIndex(ticket => ticket.Usado);
         builder.HasIndex(ticket => ticket.EsPlantilla);
+        builder.Property<string>("ActiveReferralBusinessId").HasMaxLength(36)
+            .HasComputedColumnSql("CASE WHEN `EsPlantilla` = 1 AND `Activo` = 1 AND `CategoriaEnvioEspecial` = 'InvitacionClienteNuevo' THEN RTRIM(`NegocioId`) ELSE NULL END", stored: true);
+        builder.HasIndex("ActiveReferralBusinessId").IsUnique();
         builder.HasIndex(ticket => ticket.ParentTicketId);
         builder.HasIndex(ticket => ticket.SourcePromotionCampaignId);
         builder.HasIndex(ticket => ticket.SourcePromotionRecipientId).IsUnique();
