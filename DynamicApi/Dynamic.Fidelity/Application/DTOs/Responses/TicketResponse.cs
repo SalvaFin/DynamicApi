@@ -26,6 +26,7 @@ public class TicketResponse
     public bool EsPlantilla { get; set; }
     public bool Usado { get; set; }
     public int? MaxUsosPorCliente { get; set; }
+    public int? MaxComprasPorCliente { get; set; }
     public int UsosConsumidos { get; set; }
     public int? ValidezDiasDesdeAsignacion { get; set; }
     public DateTime? AvailableFromUtc { get; set; }

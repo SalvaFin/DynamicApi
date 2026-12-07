@@ -19,6 +19,7 @@ public abstract class CreateBackofficeTicketBaseRequest
     public int? PuntosCoste { get; set; }
 
     public int? MaxUsosPorCliente { get; set; }
+    public int? MaxComprasPorCliente { get; set; }
     public int? ValidezDiasDesdeAsignacion { get; set; }
 
     public bool Activo { get; set; } = true;

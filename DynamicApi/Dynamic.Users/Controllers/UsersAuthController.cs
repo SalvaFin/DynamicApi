@@ -177,7 +177,13 @@ public class UsersAuthController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet("session")]
+    [ResponseCache(NoStore = true)]
+    public IActionResult Session() => NoContent();
+
+    [Authorize]
     [HttpGet("me")]
+    [ResponseCache(NoStore = true)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         Guid? userId = GetClaimGuid(ClaimTypes.NameIdentifier, "sub");

@@ -9,6 +9,8 @@ public class PointsAccrualReason
     public string Name { get; set; } = string.Empty;
     public bool UniquePerCustomer { get; set; }
     public bool Active { get; set; } = true;
+    public decimal? DefaultAmountEuros { get; set; }
+    public int? DefaultPoints { get; set; }
     public bool IsDefault => Id == NegocioId;
 
     // A business created after the migration also has this reason immediately.

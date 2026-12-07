@@ -30,6 +30,7 @@ public class Ticket
     public List<TicketUsageWindow>? UsageWindows { get; set; }
     public int? PuntosCoste { get; set; }
     public int? MaxUsosPorCliente { get; set; }
+    public int? MaxComprasPorCliente { get; set; }
     public int UsosConsumidos { get; set; }
     public int? ValidezDiasDesdeAsignacion { get; set; }
     public bool RequiereValidacionManual { get; set; } = true;

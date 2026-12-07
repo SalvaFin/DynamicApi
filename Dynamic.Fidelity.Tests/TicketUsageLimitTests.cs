@@ -33,23 +33,25 @@ public class TicketUsageLimitTests
             new NegocioRepository(businesses), null!, null!, null!);
         var result = await service.CreateAsync(business.Id, Guid.NewGuid(), true, new CreateTicketRequest
         {
-            Nombre = "Ticket", MaxUsosPorCliente = requestedLimit, EsDeUnSoloUso = requestedSingleUse
+            Nombre = "Ticket", MaxUsosPorCliente = requestedLimit, EsDeUnSoloUso = requestedSingleUse,
+            MaxComprasPorCliente = 4
         });
         Assert.True(result.Succeeded, result.ErrorMessage);
         fidelity.ChangeTracker.Clear();
         var saved = await fidelity.Tickets.SingleAsync();
-        // NULL disables the store acquisition cap and, together with false, the redemption cap.
+        Assert.Equal(4, saved.MaxComprasPorCliente);
         Assert.Equal(expectedLimit, saved.MaxUsosPorCliente);
         Assert.Equal(expectedSingleUse, saved.EsDeUnSoloUso);
 
         var updated = await service.UpdateAsync(business.Id, saved.Id, Guid.NewGuid(), true, new UpdateTicketRequest
         {
-            Nombre = "Ticket editado", MaxUsosPorCliente = 0, EsDeUnSoloUso = true
+            Nombre = "Ticket editado", MaxUsosPorCliente = 0, EsDeUnSoloUso = true, MaxComprasPorCliente = 3
         });
         Assert.True(updated.Succeeded, updated.ErrorMessage);
         fidelity.ChangeTracker.Clear();
         saved = await fidelity.Tickets.SingleAsync();
         Assert.Null(saved.MaxUsosPorCliente);
+        Assert.Equal(3, saved.MaxComprasPorCliente);
         Assert.False(saved.EsDeUnSoloUso);
     }
 }

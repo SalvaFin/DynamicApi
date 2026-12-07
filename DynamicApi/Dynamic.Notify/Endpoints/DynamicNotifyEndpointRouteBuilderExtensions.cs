@@ -10,7 +10,7 @@ public static class DynamicNotifyEndpointRouteBuilderExtensions
 
     public static IEndpointRouteBuilder MapDynamicNotifyEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHub<UserEventsHub>(UserEventsHubPath);
+        endpoints.MapHub<UserEventsHub>(UserEventsHubPath, options => options.CloseOnAuthenticationExpiration = true);
         return endpoints;
     }
 }

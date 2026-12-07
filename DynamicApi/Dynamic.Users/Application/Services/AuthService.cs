@@ -543,6 +543,11 @@ public class AuthService : IAuthService
             return ServiceResult<AuthResponse>.Failure("unauthorized", "Debes completar el registro antes de iniciar sesión.");
         }
 
+        if (user.Status != UserStatus.Active)
+        {
+            return ServiceResult<AuthResponse>.Failure("unauthorized", "La cuenta no está activa.");
+        }
+
         if (user.LockedUntilUtc.HasValue && user.LockedUntilUtc.Value > now)
         {
             return ServiceResult<AuthResponse>.Failure("locked", "La cuenta está temporalmente bloqueada por seguridad.");
@@ -633,7 +638,8 @@ public class AuthService : IAuthService
             return ServiceResult<AuthResponse>.Failure("unauthorized", "La sesión no coincide con el token de refresco.");
         }
 
-        if (session.RevokedAtUtc.HasValue || session.RefreshTokenExpiresAtUtc <= now || session.User.Status != UserStatus.Active)
+        if (session.RevokedAtUtc.HasValue || session.RefreshTokenExpiresAtUtc <= now ||
+            session.User.Status != UserStatus.Active || !session.User.RegistrationCompleted)
         {
             await _userAuthEventRepository.AddAsync(
                 BuildAuthEvent(AuthEventType.RefreshFailed, session.User, session.User.Email ?? session.User.PhoneNumber, false, "Sesión expirada o revocada.", ipAddress, userAgent, request.Client, now),
@@ -936,6 +942,11 @@ public class AuthService : IAuthService
             return ServiceResult<AuthResponse>.Failure(
                 "external_registration_required",
                 "Debes completar tu perfil y las condiciones de Dynamic antes de continuar.");
+        }
+
+        if (user.Status != UserStatus.Active)
+        {
+            return ServiceResult<AuthResponse>.Failure("unauthorized", "La cuenta no está activa.");
         }
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);

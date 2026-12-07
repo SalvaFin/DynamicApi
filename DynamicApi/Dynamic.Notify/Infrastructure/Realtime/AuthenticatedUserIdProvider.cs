@@ -7,13 +7,11 @@ public class AuthenticatedUserIdProvider : IUserIdProvider
 {
     public string? GetUserId(HubConnectionContext connection)
     {
-        string? claim = connection.User?.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? connection.User?.FindFirstValue("sub");
-
-        // SignalR compara el identificador de usuario como texto. Normalizar el GUID
-        // evita perder eventos cuando el JWT lo contiene con mayusculas o con otro formato.
-        return Guid.TryParse(claim, out Guid userId)
-            ? userId.ToString("D")
-            : claim;
+        string? role = connection.User?.FindFirstValue(ClaimTypes.Role);
+        return role is not null && Guid.TryParse(connection.User?.FindFirstValue("session_id"), out Guid sessionId)
+            ? GetSessionKey(sessionId, role)
+            : null;
     }
+
+    public static string GetSessionKey(Guid sessionId, string role) => $"{sessionId:D}:{role}";
 }

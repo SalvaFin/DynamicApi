@@ -19,19 +19,35 @@ public class AdvertisingAudience(DynamicPromotionsDbContext db)
           AND ((m.Activa AND m.FechaBajaUtc IS NULL) OR ({1} = 1 AND p.UserId IS NOT NULL))
         """;
 
-    public Task<int> Count(Guid business, bool platform, CancellationToken ct) =>
-        db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value " + Eligible, business, platform).SingleAsync(ct);
+    private const string FilterSql = """
+          AND ({4} IS NULL OR u.Gender = {4})
+          AND ({5} IS NULL OR TIMESTAMPDIFF(YEAR, u.BirthDate, UTC_DATE()) >= {5})
+          AND ({6} IS NULL OR TIMESTAMPDIFF(YEAR, u.BirthDate, UTC_DATE()) <= {6})
+          AND (JSON_LENGTH({7}) = 0 OR JSON_CONTAINS({7}, JSON_QUOTE(u.Province)))
+        """;
+
+    private static object[] Parameters(Guid business, bool platform, Guid campaign, AdvertisingFilters? filters)
+    {
+        filters ??= new();
+        return [business, platform, campaign, "", (object?)filters.Gender?.ToString() ?? DBNull.Value,
+            (object?)filters.MinimumAge ?? DBNull.Value, (object?)filters.MaximumAge ?? DBNull.Value,
+            System.Text.Json.JsonSerializer.Serialize(filters.Provinces.Select(p => p.ToString()))];
+    }
+
+    public Task<int> Count(Guid business, bool platform, CancellationToken ct, AdvertisingFilters? filters = null) =>
+        db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value " + Eligible + FilterSql,
+            Parameters(business, platform, Guid.Empty, filters)).SingleAsync(ct);
 
     public Task<bool> StillEligible(Guid business, bool platform, Guid userId, string email, CancellationToken ct) =>
         db.Database.SqlQueryRaw<int>("SELECT 1 AS Value " + Eligible + " AND u.Id = {2} AND u.Email = {3}",
             business, platform, userId, email).AnyAsync(ct);
 
-    public Task<int> Enqueue(Guid business, bool platform, Guid campaign, CancellationToken ct) =>
+    public Task<int> Enqueue(Guid business, bool platform, Guid campaign, CancellationToken ct, AdvertisingFilters? filters = null) =>
         db.Database.ExecuteSqlRawAsync("""
             INSERT INTO advertising_deliveries
                 (Id, CampaignId, UserId, Email, UnsubscribeToken, Status, NextAttemptUtc, Attempts)
             SELECT UUID(), {2}, u.Id, u.Email,
                 LOWER(CONCAT_WS('-', HEX(RANDOM_BYTES(4)), HEX(RANDOM_BYTES(2)), HEX(RANDOM_BYTES(2)), HEX(RANDOM_BYTES(2)), HEX(RANDOM_BYTES(6)))),
                 'Pending', UTC_TIMESTAMP(6), 0
-            """ + "\n" + Eligible, [business, platform, campaign], ct);
+            """ + "\n" + Eligible + FilterSql, Parameters(business, platform, campaign, filters), ct);
 }

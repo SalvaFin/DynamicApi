@@ -7,6 +7,17 @@ namespace Dynamic.Fidelity.Application.Services;
 
 public sealed class PointsAccrualReasonService(DynamicFidelityDbContext db)
 {
+    public const decimal MaximumSuggestedAmountEuros = 100000m;
+
+    public static decimal? ConvertPointsToSuggestedEuros(int points, decimal? ratio)
+    {
+        if (points <= 0 || ratio is not > 0) return null;
+
+        decimal amount = decimal.Floor(Math.Min(points / ratio.Value, MaximumSuggestedAmountEuros) * 100m) / 100m;
+        // Accrual rounds base points up. Only suggest an amount that yields the configured base points.
+        return amount > 0 && decimal.Ceiling(amount * ratio.Value) == points ? amount : null;
+    }
+
     public async Task<IReadOnlyList<PointsAccrualReason>> ListAsync(Guid negocioId,
         bool includeInactive, CancellationToken cancellationToken)
     {

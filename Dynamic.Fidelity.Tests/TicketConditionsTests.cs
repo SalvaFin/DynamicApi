@@ -19,6 +19,28 @@ namespace Dynamic.Fidelity.Tests;
 
 public class TicketConditionsTests
 {
+    [Fact]
+    public async Task AssignedTicketAllowsTwoUsesThenBecomesUsed()
+    {
+        await using var f = await Fixture.Create();
+        f.Ticket.MaxUsosPorCliente = 2;
+        f.Ticket.EsDeUnSoloUso = false;
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(0, f.Ticket.UsosConsumidos);
+        for (int use = 1; use <= 2; use++)
+        {
+            var result = await f.Service.ValidateAssignedTicketQrAsync(f.Business.Id, f.EmployeeId, false,
+                new ValidateTicketQrRequest { TicketCode = f.Ticket.CodigoVisible });
+            Assert.True(result.Succeeded, result.ErrorMessage);
+            Assert.Equal(use, f.Ticket.UsosConsumidos);
+            Assert.Equal(use == 2, f.Ticket.Usado);
+        }
+        var third = await f.Service.ValidateAssignedTicketQrAsync(f.Business.Id, f.EmployeeId, false,
+            new ValidateTicketQrRequest { TicketCode = f.Ticket.CodigoVisible });
+        Assert.False(third.Succeeded);
+        Assert.Equal(2, await f.Db.TicketRedemptions.CountAsync());
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData("0", false)]

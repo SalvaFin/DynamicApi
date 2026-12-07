@@ -1,4 +1,5 @@
 using System.Reflection;
+using Dynamic.Notify.Application.Contracts;
 using Dynamic.Users.Application.Contracts.Repositories;
 using Dynamic.Users.Application.Contracts.Services;
 using Dynamic.Users.Application.Options;
@@ -59,7 +60,9 @@ public class DynamicUsersModuleStartup
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<Dynamic.Fidelity.Application.Contracts.Services.IReferralUserDirectory, ReferralUserDirectory>();
         services.AddScoped<IUserDeviceRepository, UserDeviceRepository>();
-        services.AddScoped<IUserSessionRepository, UserSessionRepository>();
+        services.AddScoped<UserSessionRepository>();
+        services.AddScoped<IUserSessionRepository>(provider => provider.GetRequiredService<UserSessionRepository>());
+        services.AddScoped<IUserEventRecipientResolver>(provider => provider.GetRequiredService<UserSessionRepository>());
         services.AddScoped<IUserAuthEventRepository, UserAuthEventRepository>();
         services.AddScoped<IUserExternalLoginRepository, UserExternalLoginRepository>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();

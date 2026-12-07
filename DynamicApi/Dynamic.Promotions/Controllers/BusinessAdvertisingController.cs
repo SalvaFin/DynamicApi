@@ -23,7 +23,7 @@ namespace Dynamic.Promotions.Controllers;
 
 public record AdvertisingDraft([Required, MaxLength(100)] string Name, [Required, MaxLength(160)] string Subject,
     EmailDesign Design, Guid? TicketId, Guid? Revision);
-public record AdvertisingSend(Guid TemplateId, Guid Revision, Guid RequestId, bool Platform);
+public record AdvertisingSend(Guid TemplateId, Guid Revision, Guid RequestId, bool Platform, AdvertisingFilters? Filters = null);
 public record AdvertisingToggle(bool Enabled);
 
 [ApiController]
@@ -145,10 +145,10 @@ public class BusinessAdvertisingController(DynamicPromotionsDbContext db, Dynami
     }
 
     [HttpGet("audience")]
-    public async Task<IActionResult> Count(Guid negocioId, [FromQuery] bool platform, CancellationToken ct)
+    public async Task<IActionResult> Count(Guid negocioId, [FromQuery] bool platform, [FromQuery] AdvertisingFilters filters, CancellationToken ct)
     {
         if (!await Allowed(negocioId, ct) || platform && !await PlatformEnabled(negocioId, ct)) return Forbid();
-        return Ok(new { count = await audience.Count(negocioId, platform, ct) });
+        return Ok(new { count = await audience.Count(negocioId, platform, ct, filters) });
     }
 
     [HttpPost("campaigns")]
@@ -156,12 +156,14 @@ public class BusinessAdvertisingController(DynamicPromotionsDbContext db, Dynami
     {
         if (!await Allowed(negocioId, ct) || request.Platform && !await PlatformEnabled(negocioId, ct)) return Forbid();
         if (request.RequestId == Guid.Empty) return BadRequest();
+        string filtersJson = (request.Filters ?? new()).Snapshot();
         async Task<IActionResult?> Replay()
         {
             var previous = await db.AdvertisingCampaigns.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.RequestId, ct);
             if (previous is null) return null;
             return previous.NegocioId == negocioId && previous.CreatedBy == CurrentUser && previous.Platform == request.Platform &&
-                previous.TemplateId == request.TemplateId && previous.Revision == request.Revision
+                previous.TemplateId == request.TemplateId && previous.Revision == request.Revision &&
+                (previous.FiltersJson ?? new AdvertisingFilters().Snapshot()) == filtersJson
                 ? Accepted(new { previous.Id }) : Conflict(new { message = "La solicitud ya se ha utilizado." });
         }
         if (await Replay() is { } prior) return prior;
@@ -174,6 +176,7 @@ public class BusinessAdvertisingController(DynamicPromotionsDbContext db, Dynami
         var ticket = template.TicketId.HasValue ? await Tickets(negocioId).SingleOrDefaultAsync(x => x.Id == template.TicketId, ct) : null;
         if (template.TicketId.HasValue && ticket is null) return Conflict(new { message = "El ticket ya no está disponible." });
         var campaign = new AdvertisingCampaign {
+            FiltersJson = filtersJson,
             Id = request.RequestId, NegocioId = negocioId, CreatedBy = CurrentUser, TemplateId = template.Id,
             Revision = template.Revision, Subject = template.Subject, DesignJson = template.DesignJson, Platform = request.Platform,
             BusinessName = business.NombreComercial, TicketJson = ticket is null ? null : JsonSerializer.Serialize(ticket), CreatedAtUtc = DateTime.UtcNow
@@ -186,7 +189,7 @@ public class BusinessAdvertisingController(DynamicPromotionsDbContext db, Dynami
             await tx.RollbackAsync(ct);
             return await Replay() ?? Conflict();
         }
-        int count = await audience.Enqueue(negocioId, request.Platform, campaign.Id, ct);
+        int count = await audience.Enqueue(negocioId, request.Platform, campaign.Id, ct, request.Filters);
         if (count == 0) return Conflict(new { message = "No hay destinatarios que puedan recibir este correo." });
         await tx.CommitAsync(ct);
         return Accepted(new { campaign.Id, count });

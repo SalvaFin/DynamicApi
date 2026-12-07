@@ -8,6 +8,7 @@ using Dynamic.Promotions.Infrastructure.Persistence;
 using Dynamic.Reports.Infrastructure.Persistence;
 using Dynamic.Notify.Endpoints;
 using Dynamic.Users.Application.Options;
+using Dynamic.Users.Infrastructure.Authentication;
 using Dynamic.Users.Infrastructure.Persistence;
 using DynamicApi.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -63,6 +64,7 @@ builder.Services.AddCors(options =>
             .SetIsOriginAllowed(_ => true)
             .AllowCredentials()
             .AllowAnyHeader()
+            .WithExposedHeaders("WWW-Authenticate")
             .AllowAnyMethod();
     });
 });
@@ -95,7 +97,8 @@ builder.Services.AddAuthentication(options =>
             }
 
             return Task.CompletedTask;
-        }
+        },
+        OnTokenValidated = JwtSessionValidator.ValidateAsync
     };
 
     options.TokenValidationParameters = new TokenValidationParameters

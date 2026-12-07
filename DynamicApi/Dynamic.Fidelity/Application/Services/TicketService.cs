@@ -166,6 +166,7 @@ public class TicketService : ITicketService
             request.Valor,
             request.PuntosCoste,
             request.MaxUsosPorCliente,
+            request.MaxComprasPorCliente,
             request.ValidezDiasDesdeAsignacion,
             request.AvailableFromUtc,
             request.ExpiresAtUtc, request.GastoMinimoRequerido, request.UsageWindows);
@@ -196,6 +197,7 @@ public class TicketService : ITicketService
             PuntosCoste = ResolvePointsCoste(request.Tipo, request.PuntosCoste),
             TituloCanje = request.Nombre.Trim(),
             InstruccionesCanje = Normalize(request.Descripcion),
+            MaxComprasPorCliente = request.MaxComprasPorCliente > 0 ? request.MaxComprasPorCliente : null,
             MaxUsosPorCliente = ResolveMaxUsosPorCliente(request.MaxUsosPorCliente, request.EsDeUnSoloUso),
             UsosConsumidos = 0,
             ValidezDiasDesdeAsignacion = request.ValidezDiasDesdeAsignacion,
@@ -273,6 +275,7 @@ public class TicketService : ITicketService
             request.Valor,
             request.PuntosCoste,
             request.MaxUsosPorCliente,
+            request.MaxComprasPorCliente,
             request.ValidezDiasDesdeAsignacion,
             request.AvailableFromUtc,
             request.ExpiresAtUtc, request.GastoMinimoRequerido, request.UsageWindows);
@@ -303,6 +306,7 @@ public class TicketService : ITicketService
         ticket.PuntosCoste = ResolvePointsCoste(request.Tipo, request.PuntosCoste);
         ticket.TituloCanje = request.Nombre.Trim();
         ticket.InstruccionesCanje = Normalize(request.Descripcion);
+        ticket.MaxComprasPorCliente = request.MaxComprasPorCliente > 0 ? request.MaxComprasPorCliente : null;
         ticket.MaxUsosPorCliente = ResolveMaxUsosPorCliente(request.MaxUsosPorCliente, request.EsDeUnSoloUso);
         ticket.ValidezDiasDesdeAsignacion = request.ValidezDiasDesdeAsignacion;
         ticket.RequiereValidacionManual = request.RequiereValidacionManual;
@@ -366,6 +370,9 @@ public class TicketService : ITicketService
         Guid requesterUserId,
         CancellationToken cancellationToken = default)
     {
+        await using var purchaseTransaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
         Ticket? template = await GetTemplateTicketAsync(negocioId, ticketId, cancellationToken);
         if (template is null)
         {
@@ -406,10 +413,13 @@ public class TicketService : ITicketService
             return ServiceResult<TicketResponse>.Failure("conflict", "El ticket ya ha expirado.");
         }
 
-        int currentAssignments =
-            await _ticketRepository.CountAssignedToUserByTemplateAsync(requesterUserId, template.Id, cancellationToken);
+        string purchaseReference = template.Id.ToString("N");
+        int currentPurchases = await _dbContext.PointsTransactions.CountAsync(transaction =>
+            transaction.UserId == requesterUserId && transaction.NegocioId == negocioId &&
+            transaction.TransactionType == PointsTransactionType.Spend && transaction.Reference == purchaseReference,
+            cancellationToken);
 
-        if (template.MaxUsosPorCliente.HasValue && currentAssignments >= template.MaxUsosPorCliente.Value)
+        if (template.MaxComprasPorCliente.HasValue && currentPurchases >= template.MaxComprasPorCliente.Value)
         {
             return ServiceResult<TicketResponse>.Failure("conflict", "El usuario ya ha alcanzado el m\u00e1ximo de desbloqueos permitidos para este ticket.");
         }
@@ -433,6 +443,7 @@ public class TicketService : ITicketService
 
         await _ticketRepository.AddAsync(assignedTicket, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (purchaseTransaction is not null) await purchaseTransaction.CommitAsync(cancellationToken);
         await _ticketEventPublisher.PublishReceivedAsync(assignedTicket, "points_unlock", cancellationToken);
 
         return ServiceResult<TicketResponse>.Success(assignedTicket.ToResponse());
@@ -597,6 +608,7 @@ public class TicketService : ITicketService
         decimal? valor,
         int? puntosCoste,
         int? maxUsosPorCliente,
+        int? maxComprasPorCliente,
         int? validezDiasDesdeAsignacion,
         DateTime? availableFromUtc,
         DateTime? expiresAtUtc, decimal? minimumSpend, List<TicketUsageWindow>? usageWindows)
@@ -634,6 +646,9 @@ public class TicketService : ITicketService
         {
             return ServiceResult.Failure("validation_error", "Los tickets especiales de registro o invitaci\u00f3n no deben configurarse con precio en puntos.");
         }
+
+        if (maxComprasPorCliente < 0 || (maxComprasPorCliente > 0 && categoriaEnvioEspecial != CategoriaEnvioTicket.General))
+            return ServiceResult.Failure("validation_error", "Las compras máximas deben ser positivas para tickets generales, o 0 para ilimitadas.");
 
         if (maxUsosPorCliente.HasValue && maxUsosPorCliente.Value < 0)
         {
@@ -720,6 +735,7 @@ public class TicketService : ITicketService
             Valor = request.Valor,
             PuntosCoste = request.PuntosCoste,
             MaxUsosPorCliente = request.MaxUsosPorCliente,
+            MaxComprasPorCliente = request.MaxComprasPorCliente,
             ValidezDiasDesdeAsignacion = request.ValidezDiasDesdeAsignacion,
             Activo = request.Activo,
             Publicado = request.Publicado,

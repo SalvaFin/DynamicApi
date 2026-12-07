@@ -11,13 +11,16 @@ public class SignalRUserEventPublisher : IUserEventPublisher
     public const string ClientMethodName = "app.event";
 
     private readonly IHubContext<UserEventsHub> _hubContext;
+    private readonly IUserEventRecipientResolver _recipients;
     private readonly ILogger<SignalRUserEventPublisher> _logger;
 
     public SignalRUserEventPublisher(
         IHubContext<UserEventsHub> hubContext,
+        IUserEventRecipientResolver recipients,
         ILogger<SignalRUserEventPublisher> logger)
     {
         _hubContext = hubContext;
+        _recipients = recipients;
         _logger = logger;
     }
 
@@ -30,8 +33,14 @@ public class SignalRUserEventPublisher : IUserEventPublisher
 
         try
         {
+            IReadOnlyList<string> recipients = await _recipients.GetRecipientsAsync(userId, cancellationToken);
+            if (recipients.Count == 0)
+            {
+                return;
+            }
+
             await _hubContext.Clients
-                .User(userId.ToString())
+                .Users(recipients)
                 .SendAsync(ClientMethodName, appEvent, cancellationToken);
         }
         catch (Exception exception)

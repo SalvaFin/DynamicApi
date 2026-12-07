@@ -143,6 +143,13 @@ namespace DynamicApi.Migrations.Fidelity
                     b.Property<bool>("Active")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<decimal?>("DefaultAmountEuros")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int?>("DefaultPoints")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -811,6 +818,9 @@ namespace DynamicApi.Migrations.Fidelity
                     b.Property<string>("InstruccionesCanje")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
+
+                    b.Property<int?>("MaxComprasPorCliente")
+                        .HasColumnType("int");
 
                     b.Property<int?>("MaxUsosPorCliente")
                         .HasColumnType("int");

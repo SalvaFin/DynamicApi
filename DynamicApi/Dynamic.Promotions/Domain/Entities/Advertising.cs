@@ -21,6 +21,7 @@ public class AdvertisingTemplate
 [Index(nameof(NegocioId), nameof(CreatedAtUtc))]
 public class AdvertisingCampaign
 {
+    public string? FiltersJson { get; set; }
     public Guid Id { get; set; }
     public Guid NegocioId { get; set; }
     public Guid CreatedBy { get; set; }

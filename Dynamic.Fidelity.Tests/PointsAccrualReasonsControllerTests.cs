@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Dynamic.Fidelity.Application.DTOs.Responses;
 using Dynamic.Fidelity.Application.Services;
 using Dynamic.Fidelity.Controllers;
 using Dynamic.Fidelity.Domain.Entities;
@@ -28,7 +29,7 @@ public sealed class PointsAccrualReasonsControllerTests
         var request = new SavePointsAccrualReasonRequest { Name = "Reseña en Google", UniquePerCustomer = true };
         Assert.IsType<ForbidResult>(await controller.Create(other, request, default));
         var result = Assert.IsType<CreatedAtActionResult>(await controller.Create(own, request, default));
-        var reason = Assert.IsType<PointsAccrualReason>(result.Value);
+        var reason = Assert.IsType<PointsAccrualReasonResponse>(result.Value);
         Assert.Equal(own, reason.NegocioId);
         Assert.True(reason.UniquePerCustomer);
         Assert.IsType<BadRequestObjectResult>(await controller.Create(own, request, default));
@@ -80,11 +81,46 @@ public sealed class PointsAccrualReasonsControllerTests
         Assert.IsType<BadRequestObjectResult>(await controller.Create(own, new() { Name = " " }, default));
         var saved = Assert.IsType<OkObjectResult>(await controller.Update(own, reason.Id,
             new() { Name = "Reseña verificada", Active = false, UniquePerCustomer = true }, default));
-        var updated = Assert.IsType<PointsAccrualReason>(saved.Value);
+        var updated = Assert.IsType<PointsAccrualReasonResponse>(saved.Value);
         Assert.Equal(reason.Id, updated.Id);
         Assert.Equal(own, updated.NegocioId);
         Assert.False(updated.Active);
         Assert.True(updated.UniquePerCustomer);
+    }
+
+    [Fact]
+    public async Task ConfiguredAmountCanBeChangedBetweenEurosPointsAndManual()
+    {
+        await using var db = Fidelity();
+        await using var negocios = Businesses();
+        Guid user = Guid.NewGuid();
+        var business = new Negocio { Id = Guid.NewGuid(), RatioConversionEurosAPuntos = 3m };
+        negocios.Negocios.Add(business);
+        negocios.NegociosUsuariosVinculaciones.Add(Link(business.Id, user, true));
+        await negocios.SaveChangesAsync();
+        var controller = Controller(db, negocios, user);
+        var request = new SavePointsAccrualReasonRequest { Name = "Reseña", DefaultAmountEuros = 5m };
+
+        var created = Assert.IsType<CreatedAtActionResult>(await controller.Create(business.Id, request, default));
+        var reason = Assert.IsType<PointsAccrualReasonResponse>(created.Value);
+        Assert.Equal(5m, reason.SuggestedAmountEuros);
+
+        request.DefaultPoints = 5;
+        Assert.IsType<BadRequestObjectResult>(await controller.Update(business.Id, reason.Id, request, default));
+        request.DefaultAmountEuros = null;
+        var updated = Assert.IsType<OkObjectResult>(await controller.Update(business.Id, reason.Id, request, default));
+        var configured = Assert.IsType<PointsAccrualReasonResponse>(updated.Value);
+        Assert.Equal(5, configured.DefaultPoints);
+        Assert.Equal(1.66m, configured.SuggestedAmountEuros);
+
+        business.RatioConversionEurosAPuntos = 2m;
+        await negocios.SaveChangesAsync();
+        var listed = Assert.IsType<OkObjectResult>(await controller.List(business.Id, false, default));
+        Assert.Equal(2.50m, Assert.Single(Assert.IsType<PointsAccrualReasonResponse[]>(listed.Value), r => r.Id == reason.Id).SuggestedAmountEuros);
+
+        request.DefaultPoints = null;
+        var cleared = Assert.IsType<OkObjectResult>(await controller.Update(business.Id, reason.Id, request, default));
+        Assert.Null(Assert.IsType<PointsAccrualReasonResponse>(cleared.Value).SuggestedAmountEuros);
     }
 
     private static DynamicFidelityDbContext Fidelity() => new(new DbContextOptionsBuilder<DynamicFidelityDbContext>()
